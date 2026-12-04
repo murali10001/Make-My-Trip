@@ -235,11 +235,17 @@ public class SelectionService {
             throw new IllegalArgumentException("Seat '" + seatNo + "' does not exist on flight " + flightId);
         }
 
+        String cleanUserId = (userId != null && !userId.trim().isEmpty()) ? userId.trim() : null;
         if ("OCCUPIED".equalsIgnoreCase(targetSeat.getStatus())) {
+            if (cleanUserId != null && cleanUserId.equals(targetSeat.getReservedByUserId())) {
+                // Seat is already held by this exact user from the interactive seat picker.
+                return map;
+            }
             throw new SeatUnavailableException("Seat '" + seatNo + "' is already occupied. Please select an available seat.");
         }
 
         targetSeat.setStatus("OCCUPIED");
+        targetSeat.setReservedByUserId(cleanUserId);
         SeatMap saved = seatMapRepository.save(map);
         broadcastSeatUpdate(flightId.trim(), targetSeat.getSeatNo(), "OCCUPIED");
         return saved;
@@ -256,6 +262,7 @@ public class SelectionService {
         for (SeatItem item : map.getSeats()) {
             if (item.getSeatNo().equalsIgnoreCase(seatNo.trim())) {
                 item.setStatus("AVAILABLE");
+                item.setReservedByUserId(null);
                 found = true;
                 break;
             }

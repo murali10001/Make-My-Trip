@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:e2e": "node ../testing/run_all_tests.js all",
+    "test:api": "node ../testing/run_all_tests.js api",
+    "test:browser": "node ../testing/run_all_tests.js browser",
+    "test:load": "node ../testing/run_all_tests.js load"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.2",

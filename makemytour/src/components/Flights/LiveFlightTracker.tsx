@@ -9,8 +9,7 @@ import {
   validateFlightStatusDb,
   getUserTrackedFlights,
   toggleUserTrackFlight,
-  subscribeWebPush,
-  getVapidPublicKey,
+  registerWebPushSubscription,
   BACKEND_URL,
 } from "@/api";
 import {
@@ -324,50 +323,8 @@ const LiveFlightTracker: React.FC = () => {
     return () => clearInterval(clockTimer);
   }, []);
 
-  const urlBase64ToUint8Array = (base64String: string) => {
-    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-    const base64 = (base64String + padding).replace(/\-/g, "+").replace(/_/g, "/");
-    const rawData = window.atob(base64);
-    const outputArray = new Uint8Array(rawData.length);
-    for (let i = 0; i < rawData.length; ++i) {
-      outputArray[i] = rawData.charCodeAt(i);
-    }
-    return outputArray;
-  };
-
   const registerServiceWorkerAndSubscribe = async () => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
-      return null;
-    }
-    try {
-      const registration = await navigator.serviceWorker.register("/sw.js");
-      await navigator.serviceWorker.ready;
-
-      const vapidKey = await getVapidPublicKey();
-      const convertedVapidKey = urlBase64ToUint8Array(vapidKey);
-
-      let subscription = await registration.pushManager.getSubscription();
-      if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: convertedVapidKey,
-        });
-      }
-
-      if (subscription) {
-        const subJson = subscription.toJSON();
-        await subscribeWebPush({
-          userId: user?.id || "ALL",
-          endpoint: subscription.endpoint,
-          keys: subJson.keys || {},
-          userAgent: navigator.userAgent,
-        });
-      }
-      return subscription;
-    } catch (err) {
-      console.warn("ServiceWorker push subscription status:", err);
-      return null;
-    }
+    return registerWebPushSubscription(user?.id || user?._id || "ALL");
   };
 
   useEffect(() => {
@@ -976,113 +933,6 @@ const LiveFlightTracker: React.FC = () => {
             <p className="text-2xl font-bold text-slate-200 mt-0.5">{landedCount}</p>
           </div>
         </div>
-      </div>
-
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div
-          onClick={() => setAlertsFeedOpen(!alertsFeedOpen)}
-          className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between cursor-pointer hover:bg-slate-100 transition-colors"
-        >
-          <div className="flex items-center gap-2.5">
-            <div className="relative">
-              <Bell className="w-5 h-5 text-blue-600" />
-              {notifications.length > 0 && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full animate-ping" />
-              )}
-            </div>
-            <div>
-              <h2 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                Live Flight Push Notifications & Radar Alert Stream
-                <span className="text-xs font-mono font-semibold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">
-                  {notifications.length} {notifications.length === 1 ? "alert" : "alerts"}
-                </span>
-              </h2>
-              <p className="text-xs text-slate-500">
-                Live broadcast updates for delays, boarding calls, departure revisions, and dynamic arrival countdowns
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {notifications.length > 0 && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  clearAllNotifications();
-                }}
-                className="text-xs font-semibold text-slate-500 hover:text-red-600 transition-colors"
-              >
-                Clear all
-              </button>
-            )}
-            {alertsFeedOpen ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-          </div>
-        </div>
-
-        {alertsFeedOpen && (
-          <div className="p-4">
-            {notifications.length === 0 ? (
-              <div className="py-5 text-center text-slate-400 text-xs flex flex-col items-center justify-center gap-2">
-                <Bell className="w-6 h-6 text-slate-300 mb-1" />
-                <div className="flex items-center gap-2">
-                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                    sseStatus === "connected"
-                      ? "bg-emerald-100 text-emerald-800"
-                      : sseStatus === "connecting"
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-rose-100 text-rose-800"
-                  }`}>
-                    <span className={`w-2 h-2 rounded-full ${
-                      sseStatus === "connected"
-                        ? "bg-emerald-500 animate-pulse"
-                        : sseStatus === "connecting"
-                        ? "bg-amber-500 animate-ping"
-                        : "bg-rose-500"
-                    }`} />
-                    {sseStatus === "connected"
-                      ? "Radar SSE Stream Live"
-                      : sseStatus === "connecting"
-                      ? "Connecting to Radar SSE..."
-                      : "Radar Stream Reconnecting..."}
-                  </span>
-                </div>
-                <span>Listening for live flight radar updates via SSE stream... Push notifications active.</span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {notifications.map((notif) => (
-                  <div
-                    key={notif.id}
-                    className={`p-3 rounded-xl border flex items-start justify-between gap-2 shadow-2xs transition-all ${
-                      notif.type === "delay"
-                        ? "bg-amber-50/80 border-amber-200"
-                        : notif.type === "boarding"
-                        ? "bg-blue-50/80 border-blue-200"
-                        : "bg-slate-50 border-slate-200"
-                    }`}
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-mono font-bold bg-white text-slate-800 px-1.5 py-0.5 rounded border border-slate-200">
-                          {notif.flightNumber}
-                        </span>
-                        <span className="text-[10px] text-slate-400 font-mono">{notif.timestamp}</span>
-                      </div>
-                      <p className="text-xs font-bold text-slate-900">{notif.title}</p>
-                      <p className="text-xs text-slate-600 line-clamp-2">{notif.message}</p>
-                    </div>
-                    <button
-                      onClick={() => dismissNotification(notif.id)}
-                      className="text-slate-400 hover:text-slate-600 p-0.5"
-                      title="Dismiss"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">

@@ -70,6 +70,7 @@ public class SeatMap {
         private double priceAddon;
         private String status;
         private String featureDescription;
+        private String reservedByUserId;
 
         public SeatItem() {}
 
@@ -137,6 +138,14 @@ public class SeatMap {
 
         public void setFeatureDescription(String featureDescription) {
             this.featureDescription = featureDescription;
+        }
+
+        public String getReservedByUserId() {
+            return reservedByUserId;
+        }
+
+        public void setReservedByUserId(String reservedByUserId) {
+            this.reservedByUserId = reservedByUserId;
         }
     }
 }

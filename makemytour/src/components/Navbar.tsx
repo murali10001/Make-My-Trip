@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import SignupDialog from "./SignupDialog";
 import {
   LogOut,
@@ -33,6 +33,7 @@ import {
   deleteAppNotification,
   clearAllAppNotifications,
   markAllAppNotificationsRead,
+  registerWebPushSubscription,
   BACKEND_URL,
 } from "@/api";
 
@@ -43,6 +44,8 @@ const Navbar = () => {
   const [showNotifDrawer, setShowNotifDrawer] = useState<boolean>(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [readNotifIds, setReadNotifIds] = useState<Set<string>>(new Set());
+  const [liveToast, setLiveToast] = useState<any | null>(null);
+  const notifiedIdsRef = useRef<Set<string>>(new Set());
   const [webPushPermission, setWebPushPermission] = useState<string>("default");
 
   useEffect(() => {
@@ -88,16 +91,49 @@ const Navbar = () => {
 
   const unreadCount = notifications.filter(isUnread).length;
 
+  const showBrowserNotification = async (title: string, body: string, url = "/") => {
+    if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") {
+      return;
+    }
+    try {
+      const notif = new window.Notification(title, {
+        body,
+        icon: "/favicon.ico",
+      });
+      notif.onclick = () => {
+        window.focus();
+        if (url && url !== "/") {
+          router.push(url);
+        }
+        notif.close();
+      };
+    } catch (e) {
+      // Mobile browsers require ServiceWorkerRegistration.showNotification
+      try {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          await reg.showNotification(title, {
+            body,
+            icon: "/favicon.ico",
+            badge: "/favicon.ico",
+            data: { url },
+          });
+        }
+      } catch (_) {}
+    }
+  };
+
   const requestBrowserPushPermission = async () => {
     if (typeof window !== "undefined" && "Notification" in window) {
       try {
         const perm = await Notification.requestPermission();
         setWebPushPermission(perm);
         if (perm === "granted") {
-          new window.Notification("MakeMyTour Real-Time Alerts Active", {
-            body: "Desktop alerts enabled! You will now see instant popups for flight updates & refund status changes.",
-            icon: "/favicon.ico",
-          });
+          await registerWebPushSubscription(user?.id || user?._id || "ALL");
+          await showBrowserNotification(
+            "MakeMyTour Real-Time Alerts Active",
+            "Desktop alerts enabled! You will now see instant popups for flight updates & refund status changes."
+          );
         } else if (perm === "denied") {
           alert("Browser notifications are blocked. Please click the lock icon in your address bar to allow Notifications.");
         }
@@ -112,8 +148,11 @@ const Navbar = () => {
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
       setWebPushPermission(Notification.permission);
+      if (Notification.permission === "granted") {
+        registerWebPushSubscription(user?.id || user?._id || "ALL");
+      }
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     const userId = user?.id || user?._id || "ALL";
@@ -156,13 +195,17 @@ const Navbar = () => {
             return [newNotif, ...prev];
           });
 
-          if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-            try {
-              new window.Notification(newNotif.title || "MakeMyTour Real-Time Alert", {
-                body: newNotif.desc || "New update received",
-                icon: "/favicon.ico",
-              });
-            } catch (e) { }
+          if (!notifiedIdsRef.current.has(newNotif.id)) {
+            notifiedIdsRef.current.add(newNotif.id);
+            setLiveToast(newNotif);
+            setTimeout(() => {
+              setLiveToast((curr: any) => (curr?.id === newNotif.id ? null : curr));
+            }, 6000);
+            showBrowserNotification(
+              newNotif.title || "MakeMyTour Real-Time Alert",
+              newNotif.desc || "New update received",
+              newNotif.type === "flight" ? "/flight-status" : newNotif.type === "refund" ? "/profile" : "/"
+            );
           }
         } catch (e) {
           console.error("Failed to parse incoming notification SSE:", e);
@@ -488,6 +531,22 @@ const Navbar = () => {
           )}
         </div>
       </div>
+      {liveToast && (
+        <div className="fixed bottom-4 right-4 z-[60] max-w-sm bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700 p-4 flex items-start gap-3 animate-in slide-in-from-bottom-4">
+          <Bell className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-extrabold text-white">{liveToast.title}</p>
+            <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{liveToast.desc}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLiveToast(null)}
+            className="text-slate-400 hover:text-white p-0.5"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </header>
   );
 };

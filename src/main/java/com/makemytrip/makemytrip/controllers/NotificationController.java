@@ -70,7 +70,7 @@ public class NotificationController {
     @GetMapping("/vapid-public-key")
     public ResponseEntity<Map<String, String>> getVapidPublicKey() {
         Map<String, String> res = new HashMap<>();
-        res.put("publicKey", com.makemytrip.makemytrip.services.NotificationService.VAPID_PUBLIC_KEY);
+        res.put("publicKey", notificationService.getVapidPublicKey());
         return ResponseEntity.ok(res);
     }
 
@@ -115,13 +115,12 @@ public class NotificationController {
         String desc = payload.getOrDefault("desc", "Live flight radar notification update.");
         String type = payload.getOrDefault("type", "flight");
 
-        Notification notif = notificationService.createNotification(userId, title, desc, type);
-        int sentCount = notificationService.dispatchWebPushToSubscribers(notif);
+        Map<String, Object> dispatchResult = notificationService.createAndDispatchPush(userId, title, desc, type);
 
         Map<String, Object> res = new HashMap<>();
         res.put("status", "SUCCESS");
-        res.put("notification", notif);
-        res.put("subscribersNotified", sentCount);
+        res.put("notification", dispatchResult.get("notification"));
+        res.put("subscribersNotified", dispatchResult.get("subscribersNotified"));
         return ResponseEntity.ok(res);
     }
 

@@ -719,13 +719,77 @@ export const markAllAppNotificationsRead = async (userId) => {
   }
 };
 
+const DEFAULT_VAPID_PUBLIC_KEY =
+  "BMOICxAqRpN8BuWnuDXbmAF6q4xJ2FQlIfhhTaP10ih4EUxKUzysZWB6EQVE0L6GFlWwzc4zl9TwI4aef05uwiQ";
+
 export const getVapidPublicKey = async () => {
   try {
     const res = await apiClient.get("/api/notifications/vapid-public-key");
-    if (isSuccess(res)) return res.data?.publicKey;
-    return "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U";
+    if (isSuccess(res) && res.data?.publicKey) return res.data.publicKey;
+    return DEFAULT_VAPID_PUBLIC_KEY;
   } catch (error) {
-    return "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U";
+    return DEFAULT_VAPID_PUBLIC_KEY;
+  }
+};
+
+const urlBase64ToUint8Array = (base64String) => {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+};
+
+const keysEqual = (a, b) => {
+  if (!a || !b) return false;
+  const viewA = new Uint8Array(a);
+  if (viewA.length !== b.length) return false;
+  for (let i = 0; i < b.length; i++) {
+    if (viewA[i] !== b[i]) return false;
+  }
+  return true;
+};
+
+export const registerWebPushSubscription = async (userId = "ALL") => {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return null;
+  }
+  try {
+    const registration = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+
+    const vapidKey = await getVapidPublicKey();
+    const convertedVapidKey = urlBase64ToUint8Array(vapidKey);
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (subscription && subscription.options?.applicationServerKey && !keysEqual(subscription.options.applicationServerKey, convertedVapidKey)) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: convertedVapidKey,
+      });
+    }
+
+    if (subscription) {
+      const subJson = subscription.toJSON();
+      await subscribeWebPush({
+        userId: userId || "ALL",
+        endpoint: subscription.endpoint,
+        keys: subJson.keys || {},
+        userAgent: navigator.userAgent,
+      });
+    }
+    return subscription;
+  } catch (err) {
+    console.warn("ServiceWorker push subscription status:", err);
+    return null;
   }
 };
 
