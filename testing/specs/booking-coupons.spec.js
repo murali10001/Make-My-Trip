@@ -21,7 +21,7 @@ async function testBookingCoupons() {
     console.log('PASS: Flight booking shows unique offers and NEWUSER coupon');
 
     // Click Apply on NEWUSER
-    await page.locator('div:has-text("NEWUSER") >> button:has-text("Apply")').first().click();
+    await page.locator('.bg-white.p-2\\.5:has-text("NEWUSER") button:has-text("Apply")').click();
     await page.waitForSelector('.bg-emerald-100', { timeout: 10000 });
     const flightAppliedText = await page.locator('.bg-emerald-100').innerText();
     assert.ok(flightAppliedText.includes('NEWUSER'));
@@ -35,7 +35,7 @@ async function testBookingCoupons() {
     const staycationCountHotel = await page.locator('text=Staycation Club').count();
     assert.strictEqual(staycationCountHotel, 1, 'Staycation Club should appear only once on hotel booking');
 
-    await page.locator('div:has-text("NEWUSER") >> button:has-text("Apply")').first().click();
+    await page.locator('.bg-white.p-2\\.5:has-text("NEWUSER") button:has-text("Apply")').click();
     await page.waitForSelector('.bg-emerald-100', { timeout: 10000 });
     const hotelAppliedText = await page.locator('.bg-emerald-100').innerText();
     assert.ok(hotelAppliedText.includes('NEWUSER'));

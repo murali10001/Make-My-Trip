@@ -131,7 +131,7 @@ public class RefundService {
         return preview;
     }
 
-    public RefundRequest processCancellationAndRequestRefund(String userId, String bookingId, String reason, String comment) {
+    public synchronized RefundRequest processCancellationAndRequestRefund(String userId, String bookingId, String reason, String comment) {
         if (reason == null || reason.trim().isEmpty()) {
             throw new IllegalArgumentException("A cancellation reason must be selected from the predefined list.");
         }

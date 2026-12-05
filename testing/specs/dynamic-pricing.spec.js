@@ -11,9 +11,9 @@ async function testDynamicPricing() {
     await page.waitForSelector('text=E-Cart Offers & Coupons', { timeout: 15000 });
     await page.waitForTimeout(1500);
 
-    // Check Staycation Club appears only once and NEWUSER is visible
-    const staycationCount = await page.locator('text=Staycation Club').count();
-    assert.strictEqual(staycationCount, 1, 'Staycation Club deal should appear once');
+    // Check HOTELSPL appears only once and NEWUSER is visible
+    const hotelSplCount = await page.locator('.bg-slate-50:has-text("HOTELSPL")').count();
+    assert.strictEqual(hotelSplCount, 1, 'HOTELSPL deal should appear once');
 
     const newUserVisible = await page.locator('text=NEWUSER').first().isVisible();
     assert.strictEqual(newUserVisible, true, 'NEWUSER deal should be visible');

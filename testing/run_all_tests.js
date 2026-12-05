@@ -5,8 +5,8 @@ const rootFolder = path.resolve(__dirname, '..');
 const mode = process.argv[2] || 'all';
 
 const apiTests = [
-  'testing/e2e/runner.mjs',
   'testing/specs/api-endpoints.spec.js',
+  'testing/specs/api-edge-cases-and-concurrency.spec.js',
 ];
 
 const browserTests = [
